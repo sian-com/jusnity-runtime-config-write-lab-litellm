@@ -1,0 +1,43 @@
+name: jusnity-runtime-config-write-lab
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lab_gateway
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: lab_pg_root_demo_pass_change_me
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - gateway-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d lab_gateway"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [storage]
+
+  gateway:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    environment:
+      LAB_DB_DSN: postgresql://gateway_app:gateway_app_demo_pass@db:5432/lab_gateway
+      LAB_MEMBER_KEY: ${LAB_MEMBER_KEY:-lab-member-demo-key}
+      LAB_ADMIN_KEY: ${LAB_ADMIN_KEY:-lab-admin-demo-key}
+    depends_on:
+      db:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:${LAB_PORT:-57000}:8000"
+    networks: [edge, storage]
+
+networks:
+  edge: {}
+  storage:
+    internal: true
+
+volumes:
+  gateway-data: {}
